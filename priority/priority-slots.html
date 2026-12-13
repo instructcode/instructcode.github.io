@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Priority Slots</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0f1117; --bg2:#151822; --panel:rgba(21,24,34,.82); --panel-hi:rgba(30,34,47,.95);
+  --line:rgba(196,164,98,.22); --line-strong:rgba(196,164,98,.4);
+  --accent:#c4a462; --accent-soft:rgba(196,164,98,.14);
+  --text:#e9e3d4; --muted:#8d8f9b; --danger:#b06258;
+  --radius:3px; --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--text);overscroll-behavior:none;}
+body{
+  font-family:'IBM Plex Sans',-apple-system,sans-serif;font-size:14px;overflow:hidden;
+  background:radial-gradient(ellipse 900px 500px at 50% -10%,rgba(196,164,98,.08),transparent 60%),
+             linear-gradient(180deg,var(--bg2),var(--bg) 40%);
+}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding-top:var(--safe-t);padding-bottom:var(--safe-b);}
+
+/* topbar */
+#topbar{display:flex;align-items:center;gap:10px;padding:14px 16px 10px;border-bottom:1px solid var(--line);flex-shrink:0;}
+#topbar h1{font-family:'Cormorant Garamond',serif;font-weight:500;font-style:italic;font-size:22px;margin:0;flex:1;}
+#topbar h1 b{font-style:normal;color:var(--accent);font-weight:600;}
+.icon-btn{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--accent);
+  display:flex;align-items:center;justify-content:center;font-size:15px;cursor:pointer;flex-shrink:0;}
+.icon-btn:active{background:var(--accent-soft);}
+
+/* add row */
+#addRow{display:flex;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line);flex-shrink:0;}
+#addInput{flex:1;min-width:0;background:var(--bg2);border:1px solid var(--line);color:var(--text);border-radius:var(--radius);
+  padding:10px 11px;font-size:14px;font-family:'IBM Plex Sans';}
+#addInput:focus{outline:none;border-color:var(--line-strong);}
+#addBtn{border:1px solid var(--accent);background:var(--accent);color:var(--bg);border-radius:var(--radius);
+  padding:0 16px;font-size:13px;font-family:'IBM Plex Sans';font-weight:600;cursor:pointer;}
+#addBtn:active{opacity:.85;}
+
+/* list */
+#list{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 16px 90px;list-style:none;margin:0;}
+.slot{
+  display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+  padding:10px 10px 10px 8px;margin-bottom:8px;position:relative;
+}
+.slot.dragging{opacity:.35;}
+.slot.gap-above{margin-top:34px;}
+.rank{width:26px;height:26px;border-radius:50%;border:1px solid var(--line-strong);display:flex;align-items:center;justify-content:center;
+  font-size:11px;color:var(--accent);font-weight:600;flex-shrink:0;}
+.slot-text{flex:1;min-width:0;font-size:14px;line-height:1.4;word-break:break-word;cursor:text;padding:2px 0;}
+.slot-edit{flex:1;min-width:0;background:var(--bg2);border:1px solid var(--line-strong);color:var(--text);border-radius:var(--radius);
+  padding:6px 8px;font-size:14px;font-family:'IBM Plex Sans';}
+.slot-edit:focus{outline:none;}
+.handle{width:24px;height:34px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:16px;
+  touch-action:none;cursor:grab;flex-shrink:0;letter-spacing:-2px;user-select:none;-webkit-user-select:none;}
+.mini{width:24px;height:24px;border-radius:50%;border:1px solid var(--line);background:var(--bg2);color:var(--accent);
+  font-size:11px;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;flex-shrink:0;}
+.mini:active{background:var(--accent-soft);}
+.mini.del{color:var(--danger);border-color:rgba(176,98,88,.35);}
+.arrows{display:flex;flex-direction:column;gap:4px;flex-shrink:0;}
+.empty{color:var(--muted);font-size:13px;font-style:italic;font-family:'Cormorant Garamond',serif;text-align:center;padding:40px 10px;}
+
+/* floating drag clone */
+.drag-clone{position:fixed;z-index:300;pointer-events:none;box-shadow:0 12px 28px rgba(0,0,0,.5);border-color:var(--line-strong);
+  background:var(--panel-hi);margin:0;}
+
+/* sheets */
+.overlay{position:fixed;inset:0;background:rgba(10,11,15,.72);backdrop-filter:blur(3px);z-index:100;display:flex;align-items:flex-end;justify-content:center;}
+.overlay.hidden{display:none;}
+.sheet{width:100%;max-width:520px;max-height:88vh;background:var(--panel-hi);border:1px solid var(--line-strong);
+  border-top-left-radius:10px;border-top-right-radius:10px;display:flex;flex-direction:column;padding-bottom:calc(16px + var(--safe-b));overflow:hidden;}
+.sheet-head{display:flex;align-items:center;padding:14px 16px 10px;border-bottom:1px solid var(--line);}
+.sheet-head h2{font-family:'Cormorant Garamond',serif;font-style:italic;font-weight:500;font-size:19px;margin:0;flex:1;}
+.sheet-body{padding:14px 16px;overflow-y:auto;-webkit-overflow-scrolling:touch;}
+.section-label{font-size:10.5px;letter-spacing:.08em;color:var(--muted);margin:14px 0 6px;}
+.field{width:100%;background:var(--bg2);color:var(--text);border:1px solid var(--line);border-radius:var(--radius);padding:9px;font-size:13px;margin-top:8px;font-family:'IBM Plex Sans';}
+.field:focus{outline:none;border-color:var(--line-strong);}
+.set-btn{width:100%;text-align:left;background:var(--bg2);border:1px solid var(--line);color:var(--text);
+  padding:11px 12px;border-radius:var(--radius);font-size:13px;margin-top:10px;cursor:pointer;}
+.set-btn.danger{color:var(--danger);border-color:rgba(176,98,88,.3);}
+.switch{position:relative;display:inline-block;width:38px;height:22px;flex-shrink:0;}
+.switch input{opacity:0;width:0;height:0;position:absolute;}
+.switch .slider{position:absolute;inset:0;background:var(--bg2);border:1px solid var(--line);border-radius:22px;transition:.15s;cursor:pointer;}
+.switch .slider:before{position:absolute;content:"";height:14px;width:14px;left:3px;top:3px;background:var(--muted);border-radius:50%;transition:.15s;}
+.switch input:checked+.slider{background:var(--accent-soft);border-color:var(--line-strong);}
+.switch input:checked+.slider:before{transform:translateX(16px);background:var(--accent);}
+.set-row{display:flex;align-items:center;justify-content:space-between;padding:6px 0;}
+#syncStatus{font-size:11px;color:var(--muted);margin:6px 0 2px;}
+
+.toast{position:fixed;left:50%;bottom:calc(24px + var(--safe-b));transform:translateX(-50%);background:var(--panel-hi);
+  border:1px solid var(--line-strong);color:var(--text);padding:9px 16px;border-radius:20px;font-size:12.5px;z-index:200;
+  opacity:0;pointer-events:none;transition:opacity .25s ease;}
+.toast.show{opacity:1;}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="topbar">
+    <h1><b>Priority</b> Slots</h1>
+    <button class="icon-btn" id="settingsBtn" aria-label="Settings">&#9881;</button>
+  </div>
+  <div id="addRow">
+    <input id="addInput" type="text" placeholder="Add a slot..." autocomplete="off">
+    <button id="addBtn">Add</button>
+  </div>
+  <ol id="list"></ol>
+</div>
+
+<div class="overlay hidden" id="settingsOverlay">
+  <div class="sheet">
+    <div class="sheet-head"><h2>Settings</h2><button class="icon-btn" id="settingsClose">&times;</button></div>
+    <div class="sheet-body">
+      <div class="section-label">github sync (optional)</div>
+      <input class="field" id="ghOwner" placeholder="GitHub username or org">
+      <input class="field" id="ghRepo" placeholder="Repository name">
+      <input class="field" id="ghPath" placeholder="File path, e.g. priority-slots-data.json">
+      <input class="field" id="ghBranch" placeholder="Branch (default: main)">
+      <input class="field" id="ghToken" type="password" placeholder="Personal access token">
+      <div class="set-row" style="margin-top:8px">
+        <label style="font-size:13px">Auto-sync after each change</label>
+        <label class="switch"><input type="checkbox" id="autoSyncToggle"><span class="slider"></span></label>
+      </div>
+      <div id="syncStatus">Not yet synced</div>
+      <button class="set-btn" id="pushBtn">&#8593; Push to GitHub</button>
+      <button class="set-btn" id="pullBtn">&#8595; Pull from GitHub (replaces local)</button>
+
+      <div class="section-label" style="margin-top:20px">backup</div>
+      <button class="set-btn" id="exportBtn">&#8681; Export backup (JSON)</button>
+      <button class="set-btn" id="importBtn">&#8679; Import backup (JSON)</button>
+      <input type="file" id="fileImport" accept="application/json" style="display:none">
+      <button class="set-btn danger" id="clearBtn">Clear all slots</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+"use strict";
+
+/* ---------- state ---------- */
+var LS_KEY='prioritySlots_v1';
+function defaultState(){
+  return {items:[], nextId:1, ghOwner:'', ghRepo:'', ghPath:'priority-slots-data.json', ghBranch:'main', ghToken:'', autoSync:false, lastSync:0};
+}
+function load(){
+  try{ var raw=localStorage.getItem(LS_KEY); if(raw) return Object.assign(defaultState(),JSON.parse(raw)); }catch(e){}
+  return defaultState();
+}
+var S=load();
+function save(){
+  try{ localStorage.setItem(LS_KEY,JSON.stringify(S)); }catch(e){ toast('Storage full — export a backup'); }
+  scheduleAutoSync();
+}
+
+/* ---------- helpers ---------- */
+function $(id){return document.getElementById(id);}
+function esc(s){return (s||'').replace(/[&<>"]/g,function(c){return c==='&'?'&amp;':c==='<'?'&lt;':c==='>'?'&gt;':'&quot;';});}
+function toast(msg){
+  var t=$('toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(t._h); t._h=setTimeout(function(){t.classList.remove('show');},2000);
+}
+function timeAgo(ts){
+  var s=Math.floor((Date.now()-ts)/1000);
+  if(s<60) return 'just now';
+  var m=Math.floor(s/60); if(m<60) return m+'m ago';
+  var h=Math.floor(m/60); if(h<24) return h+'h ago';
+  return Math.floor(h/24)+'d ago';
+}
+/* tap-debounce + move guard: same pattern as Meditation Orbit, for iOS Safari */
+function tap(el,fn){
+  var last=0;
+  el.addEventListener('click',function(e){
+    var now=Date.now(); if(now-last<300) return; last=now; fn(e);
+  });
+}
+
+/* ---------- rendering ---------- */
+var editingIndex=-1;
+
+function render(){
+  var list=$('list');
+  if(!S.items.length){
+    list.innerHTML='<div class="empty">no slots yet — add one above</div>';
+    return;
+  }
+  list.innerHTML='';
+  S.items.forEach(function(it,i){
+    var li=document.createElement('li');
+    li.className='slot'; li.setAttribute('data-id',it.id);
+    li.innerHTML=
+      '<div class="handle" aria-label="Drag to reorder">&#8942;&#8942;</div>'+
+      '<div class="rank">'+(i+1)+'</div>'+
+      (editingIndex===i
+        ? '<input class="slot-edit" type="text" value="'+esc(it.text)+'">'
+        : '<div class="slot-text">'+esc(it.text)+'</div>')+
+      '<div class="arrows">'+
+        '<button class="mini up" aria-label="Move up"'+(i===0?' disabled style="opacity:.3"':'')+'>&#8593;</button>'+
+        '<button class="mini down" aria-label="Move down"'+(i===S.items.length-1?' disabled style="opacity:.3"':'')+'>&#8595;</button>'+
+      '</div>'+
+      '<button class="mini del" aria-label="Delete">&times;</button>';
+    list.appendChild(li);
+    wireRow(li,i);
+  });
+}
+
+function wireRow(li,i){
+  var text=li.querySelector('.slot-text');
+  if(text) text.addEventListener('click',function(){ editingIndex=i; render(); setTimeout(function(){var inp=document.querySelector('.slot-edit'); if(inp){inp.focus(); inp.setSelectionRange(inp.value.length,inp.value.length);} },30); });
+
+  var edit=li.querySelector('.slot-edit');
+  if(edit){
+    var finish=function(keep){
+      if(editingIndex!==i) return;
+      var v=edit.value.trim();
+      editingIndex=-1;
+      if(keep && v){ S.items[i].text=v; save(); }
+      render();
+    };
+    edit.addEventListener('keydown',function(e){
+      if(e.key==='Enter'){ e.preventDefault(); finish(true); }
+      if(e.key==='Escape'){ finish(false); }
+    });
+    edit.addEventListener('blur',function(){ finish(true); });
+  }
+
+  var up=li.querySelector('.up'), down=li.querySelector('.down'), del=li.querySelector('.del');
+  if(up) tap(up,function(){ move(i,i-1); });
+  if(down) tap(down,function(){ move(i,i+1); });
+  tap(del,function(){
+    if(confirm('Remove this slot?')){ S.items.splice(i,1); save(); render(); }
+  });
+
+  wireHandle(li.querySelector('.handle'), i);
+}
+
+function move(from,to){
+  if(to<0||to>=S.items.length) return;
+  var item=S.items.splice(from,1)[0];
+  S.items.splice(to,0,item);
+  save(); render();
+}
+
+/* ---------- drag to reorder (touch + mouse) ---------- */
+function wireHandle(handle,startIndex){
+  if(!handle) return;
+  var li=handle.parentElement, clone=null, dragIndex=-1, offsetY=0, startY=0;
+
+  function startDrag(clientY){
+    var r=li.getBoundingClientRect();
+    dragIndex=parseInt(li.querySelector('.rank').textContent,10)-1;
+    clone=li.cloneNode(true);
+    clone.className='slot drag-clone';
+    clone.style.left=r.left+'px'; clone.style.top=r.top+'px';
+    clone.style.width=r.width+'px'; clone.style.height=r.height+'px';
+    document.body.appendChild(clone);
+    offsetY=clientY-r.top;
+    li.classList.add('dragging');
+    if(navigator.vibrate) navigator.vibrate(10);
+  }
+  function moveDrag(clientY){
+    if(!clone) return;
+    clone.style.top=(clientY-offsetY)+'px';
+    // find target index by comparing finger y to other rows' midpoints
+    var rows=Array.prototype.slice.call(document.querySelectorAll('#list .slot:not(.drag-clone)'));
+    var target=rows.length-1;
+    for(var k=0;k<rows.length;k++){
+      if(rows[k]===li) continue;
+      var rr=rows[k].getBoundingClientRect();
+      if(clientY < rr.top+rr.height/2){ target=k; break; }
+    }
+    showGap(target);
+    window._slotTarget=target;
+  }
+  function showGap(target){
+    document.querySelectorAll('#list .slot').forEach(function(el){ el.classList.remove('gap-above'); });
+  }
+  function endDrag(){
+    if(!clone) return;
+    clone.remove(); clone=null;
+    li.classList.remove('dragging');
+    var target=window._slotTarget;
+    window._slotTarget=undefined;
+    if(typeof target==='number' && target!==dragIndex && dragIndex>=0){
+      var item=S.items.splice(dragIndex,1)[0];
+      S.items.splice(target,0,item);
+      save();
+    }
+    render();
+  }
+
+  handle.addEventListener('touchstart',function(e){ startY=e.touches[0].clientY; startDrag(startY); e.preventDefault(); },{passive:false});
+  handle.addEventListener('touchmove',function(e){ if(!clone) return; e.preventDefault(); moveDrag(e.touches[0].clientY); },{passive:false});
+  handle.addEventListener('touchend',function(e){ e.preventDefault(); endDrag(); },{passive:false});
+  handle.addEventListener('touchcancel',function(){ if(clone){ clone.remove(); clone=null; li.classList.remove('dragging'); render(); } });
+
+  handle.addEventListener('mousedown',function(e){ startDrag(e.clientY); activeMouseDrag={move:moveDrag,end:endDrag,isActive:function(){return !!clone;}}; e.preventDefault(); });
+}
+/* one global pair of mouse listeners (desktop testing), not one per row */
+var activeMouseDrag=null;
+window.addEventListener('mousemove',function(e){ if(activeMouseDrag && activeMouseDrag.isActive()) activeMouseDrag.move(e.clientY); });
+window.addEventListener('mouseup',function(){ if(activeMouseDrag && activeMouseDrag.isActive()){ activeMouseDrag.end(); activeMouseDrag=null; } });
+
+/* ---------- add ---------- */
+function addItem(){
+  var inp=$('addInput'); var v=inp.value.trim();
+  if(!v){ inp.focus(); return; }
+  S.items.push({id:S.nextId++, text:v});
+  inp.value='';
+  save(); render();
+  $('list').scrollTop=$('list').scrollHeight;
+  inp.focus();
+}
+tap($('addBtn'),addItem);
+$('addInput').addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); addItem(); } });
+
+/* ---------- github sync (same pattern as Meditation Orbit) ---------- */
+function b64Enc(str){ return btoa(unescape(encodeURIComponent(str))); }
+function b64Dec(str){ return decodeURIComponent(escape(atob(str))); }
+function ghConfigured(){ return !!(S.ghOwner && S.ghRepo && S.ghPath && S.ghToken); }
+function ghUrl(){
+  return 'https://api.github.com/repos/'+encodeURIComponent(S.ghOwner)+'/'+encodeURIComponent(S.ghRepo)
+    +'/contents/'+S.ghPath.split('/').map(encodeURIComponent).join('/');
+}
+function ghHeaders(){ return {'Authorization':'token '+S.ghToken,'Accept':'application/vnd.github+json'}; }
+function setSyncStatus(m){ $('syncStatus').textContent=m; }
+
+var syncing=false, autoTimer=null;
+function scheduleAutoSync(){
+  if(!S.autoSync || !ghConfigured()) return;
+  clearTimeout(autoTimer); autoTimer=setTimeout(function(){ ghPush(true); },2500);
+}
+function ghPush(silent){
+  if(!ghConfigured()){ if(!silent) toast('Fill in GitHub settings first'); return; }
+  if(syncing) return; syncing=true; setSyncStatus('Pushing…');
+  var url=ghUrl();
+  fetch(url+'?ref='+encodeURIComponent(S.ghBranch||'main'),{headers:ghHeaders()})
+    .then(function(r){ return r.status===200 ? r.json() : null; })
+    .then(function(existing){
+      var payload={message:'Priority Slots sync '+new Date().toISOString(),
+        content:b64Enc(JSON.stringify(S,null,2)), branch:S.ghBranch||'main'};
+      if(existing && existing.sha) payload.sha=existing.sha;
+      return fetch(url,{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},ghHeaders()),body:JSON.stringify(payload)});
+    })
+    .then(function(r){
+      syncing=false;
+      if(r.ok){ S.lastSync=Date.now(); localStorage.setItem(LS_KEY,JSON.stringify(S)); setSyncStatus('Synced '+timeAgo(S.lastSync)); if(!silent) toast('Pushed to GitHub'); }
+      else r.json().then(function(e){ setSyncStatus('Push failed: '+(e&&e.message?e.message:r.status)); });
+    })
+    .catch(function(){ syncing=false; setSyncStatus('Push failed: network error'); });
+}
+function ghPull(){
+  if(!ghConfigured()){ toast('Fill in GitHub settings first'); return; }
+  setSyncStatus('Pulling…');
+  fetch(ghUrl()+'?ref='+encodeURIComponent(S.ghBranch||'main'),{headers:ghHeaders()})
+    .then(function(r){ if(!r.ok) throw new Error('status '+r.status); return r.json(); })
+    .then(function(data){
+      var remote=JSON.parse(b64Dec((data.content||'').replace(/\n/g,'')));
+      if(!remote || !Array.isArray(remote.items)) throw new Error('unexpected file');
+      if(confirm('Replace local slots ('+S.items.length+') with GitHub copy ('+remote.items.length+')?')){
+        var keep={ghOwner:S.ghOwner,ghRepo:S.ghRepo,ghPath:S.ghPath,ghToken:S.ghToken,ghBranch:S.ghBranch,autoSync:S.autoSync};
+        S=Object.assign(defaultState(),remote,keep);
+        save(); render(); setSyncStatus('Synced '+timeAgo(Date.now())); toast('Pulled from GitHub');
+      }else setSyncStatus('');
+    })
+    .catch(function(err){ setSyncStatus('Pull failed: '+err.message); toast('Pull failed — check settings'); });
+}
+tap($('pushBtn'),function(){ ghPush(false); });
+tap($('pullBtn'),function(){ ghPull(); });
+['ghOwner','ghRepo','ghPath','ghBranch','ghToken'].forEach(function(id){
+  $(id).addEventListener('change',function(){ S[id]=$(id).value.trim(); save(); });
+});
+$('autoSyncToggle').addEventListener('change',function(){ S.autoSync=$('autoSyncToggle').checked; save(); });
+
+/* ---------- settings + backup ---------- */
+tap($('settingsBtn'),function(){
+  $('ghOwner').value=S.ghOwner||''; $('ghRepo').value=S.ghRepo||'';
+  $('ghPath').value=S.ghPath||'priority-slots-data.json'; $('ghBranch').value=S.ghBranch||'main';
+  $('ghToken').value=S.ghToken||''; $('autoSyncToggle').checked=!!S.autoSync;
+  setSyncStatus(S.lastSync?('Last synced '+timeAgo(S.lastSync)):'Not yet synced');
+  $('settingsOverlay').classList.remove('hidden');
+});
+tap($('settingsClose'),function(){ $('settingsOverlay').classList.add('hidden'); });
+$('settingsOverlay').addEventListener('click',function(e){ if(e.target===$('settingsOverlay')) $('settingsOverlay').classList.add('hidden'); });
+
+tap($('exportBtn'),function(){
+  var blob=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});
+  var url=URL.createObjectURL(blob), a=document.createElement('a');
+  a.href=url; a.download='priority-slots-'+new Date().toISOString().slice(0,10)+'.json';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function(){URL.revokeObjectURL(url);},1000); toast('Backup downloaded');
+});
+tap($('importBtn'),function(){ $('fileImport').click(); });
+$('fileImport').addEventListener('change',function(e){
+  var f=e.target.files[0]; if(!f) return;
+  var r=new FileReader();
+  r.onload=function(){
+    try{
+      var data=JSON.parse(r.result);
+      if(!data || !Array.isArray(data.items)) throw new Error('bad');
+      if(confirm('Replace current slots with this backup ('+data.items.length+')?')){
+        var keep={ghOwner:S.ghOwner,ghRepo:S.ghRepo,ghPath:S.ghPath,ghToken:S.ghToken,ghBranch:S.ghBranch,autoSync:S.autoSync};
+        S=Object.assign(defaultState(),data,keep);
+        save(); render(); $('settingsOverlay').classList.add('hidden'); toast('Backup imported');
+      }
+    }catch(err){ toast('Could not read that file'); }
+  };
+  r.readAsText(f); e.target.value='';
+});
+tap($('clearBtn'),function(){
+  if(confirm('Remove ALL slots? Export a backup first if unsure.')){
+    S.items=[]; save(); render(); $('settingsOverlay').classList.add('hidden'); toast('Cleared');
+  }
+});
+
+/* ---------- boot ---------- */
+render();
+})();
+</script>
+</body>
+</html>
